@@ -1060,6 +1060,31 @@ async function suiteCharts() {
     ok(/69\.2 kg/.test(bw.querySelector('.mhead').textContent), 'header shows latest');
     eq(t.errors, [], 'no errors'); t.close();
   });
+
+  await test('v85 · range chips filter points and are remembered', async () => {
+    const t = await boot({ now: '2026-12-11T09:00:00+07:00', seed: seed() });
+    t.doc.querySelector('[data-tab="daily"]').click(); await tick(250);
+    t.doc.querySelector('[data-chart="bw"] [data-mrange="1m"]').click(); await tick(20);
+    const bw = t.doc.querySelector('[data-chart="bw"]');
+    eq(bw.querySelectorAll('circle.pt').length, 1, '1M: only 3 Dec');
+    eq(bw.querySelector('[data-mrange="1m"]').getAttribute('aria-pressed'), 'true', 'chip pressed');
+    eq(t.doc.querySelectorAll('[data-chart="waist"] circle.pt').length, 3, 'waist chart unaffected');
+    eq(JSON.parse(t.win.localStorage.getItem('ui:mrange')).bw, '1m', 'saved');
+    eq(t.errors, [], 'no errors'); t.close();
+  });
+
+  await test('v85 · weight band starts at a pinned reading and is stored', async () => {
+    const t = await boot({ now: '2026-12-11T09:00:00+07:00', seed: seed() });
+    t.doc.querySelector('[data-tab="daily"]').click(); await tick(250);
+    ok(t.doc.querySelector('[data-chart="bw"] path.mband'), 'band drawn');
+    ok(!t.doc.querySelector('[data-chart="waist"] path.mband'), 'no band on waist');
+    ok(/from 28 Sep \(auto\)/.test(t.doc.querySelector('[data-chart="bw"] .mfoot').textContent), 'auto anchor = first daily reading');
+    t.win.eval("chartSel.bw=2; refreshMetric(METRICS[0])");
+    t.doc.querySelector('[data-chart="bw"] [data-band]').click(); await tick(40);
+    eq(JSON.parse(t.mem.get('ui:band:bw')).k, '2026-10-19', 'anchor stored');
+    ok(/from 19 Oct(?! \(auto)/.test(t.doc.querySelector('[data-chart="bw"] .mfoot').textContent), 'pinned anchor shown');
+    eq(t.errors, [], 'no errors'); t.close();
+  });
 }
 
 /* =========================================================================

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ============================================================================
-  Training Week — v84
+  Training Week — v85
   ============================================================================
 
   WORKING RULES (ask Claude to follow these on every edit)
@@ -22,6 +22,13 @@
      on the new one.
   6. Say what changed and why. A fix with no note becomes a mystery on the next
      pass — most of the comments in this file exist because of that.
+
+  v85 — range chips (1M / 3M / All) on both charts, kept per chart as a UI
+  preference (ui:mrange, local mirror only). Body weight gets its target band,
+  +0.1–0.3 % BW/week compounding weekly from an anchor reading: tap a point and
+  "Start band here" pins it (ui:band:bw, stored like any other key); with
+  nothing pinned the band starts at the first daily reading in view. The band
+  is clipped to the plot and the y axis stretches to keep it visible.
 
   v84 — body weight and waist get a chart of ALL readings, not just a trend
   sentence. Older daily shards (24 months, same walk as export) and the
@@ -658,7 +665,17 @@
   .mhead{display:flex;align-items:baseline;gap:10px;font-family:var(--mono);
     font-size:var(--s4);color:var(--dim);margin-bottom:6px;}
   .mhead b{font-size:var(--s3);color:var(--brass);font-weight:600;}
-  .mhead .sp{margin-left:auto;}
+  .mhead .sp{margin-left:auto;display:flex;gap:2px;}
+  .mrng{padding:2px 7px;border:0;border-radius:999px;background:transparent;
+    font:inherit;font-size:var(--s4);color:var(--dim);cursor:pointer;}
+  .mrng[aria-pressed="true"]{background:#FFFFFF12;color:var(--ink);}
+  .mband{fill:#7FCBA9;fill-opacity:.10;stroke:#7FCBA9;stroke-opacity:.35;stroke-width:.8;stroke-dasharray:2 2;}
+  .mfoot{display:flex;align-items:center;gap:8px;margin-top:6px;font-family:var(--mono);
+    font-size:var(--s4);color:var(--dim);}
+  .mfoot i{display:inline-block;width:10px;height:6px;border-radius:2px;background:#7FCBA933;
+    border:1px dashed #7FCBA966;}
+  .mfoot .link{margin-left:auto;font-size:var(--s4);}
+  .mempty{font-family:var(--mono);font-size:var(--s4);color:var(--dim);padding:28px 0;text-align:center;}
   .mchart svg{display:block;width:100%;height:auto;cursor:crosshair;
     -webkit-tap-highlight-color:transparent;}
   .mchart .ax{font:9px var(--mono);fill:var(--dim);}
@@ -1658,6 +1675,7 @@ function histWarnHTML(){
    enough data, which .trendmeta:empty then collapses to nothing. */
 const METRICS=[
   {id:'bw', label:'Body weight', unit:'kg', step:0.1, days:14,
+   band:{lo:0.1,hi:0.3},   /* v85: % BW/week, the same target the caption quotes */
    trend:(perDay,last)=>{
      if(perDay==null||!last) return '';
      const pct=perDay*7/last*100;
@@ -1722,6 +1740,11 @@ function metricMetaHTML(m){
    of their ISO week, used only where no daily reading exists that day. */
 let metricHist={days:{},weeks:{}}, metricHistReady=null;
 const chartSel={};   /* metric id → selected point index (tap-to-read) */
+/* v85: range per chart, a UI preference like the open tab — mirror only */
+const RANGES=[{id:'1m',label:'1M',days:30},{id:'3m',label:'3M',days:91},{id:'all',label:'All',days:0}];
+const MRANGE='ui:mrange', BANDKEY=id=>`ui:band:${id}`;
+const chartRange=Object.assign({},store.mirrorGet(MRANGE)||{});
+const bandAnchor={};  /* metric id → pinned day key */
 function isoMonday(wk){
   const m=/^(\d{4})-W(\d{2})$/.exec(wk||''); if(!m) return null;
   const j4=new Date(+m[1],0,4,12), dow=(j4.getDay()+6)%7;
@@ -1741,6 +1764,10 @@ async function loadMetricHist(){
     if(k&&bw>0) weeks[k]=bw;
   }
   metricHist={days,weeks};
+  for(const m of METRICS) if(m.band){
+    const b=await store.get(BANDKEY(m.id));
+    if(b&&typeof b.k==='string') bandAnchor[m.id]=b.k;
+  }
 }
 function metricSeries(m){
   const rows=Object.assign({},metricHist.days,dayLog), pts=[];
@@ -1762,12 +1789,29 @@ function niceStep(span){
   return 50;
 }
 function metricChartHTML(m){
-  const pts=metricSeries(m);
-  if(!pts.length) return `<div class="mchart" data-chart="${m.id}" hidden></div>`;
+  const all=metricSeries(m);
+  if(!all.length) return `<div class="mchart" data-chart="${m.id}" hidden></div>`;
   const W=320,H=128,L=30,R=10,T=10,B=18;
-  let t0=pts[0].t, t1=pts[pts.length-1].t;
+  const tEnd=new Date(dayKeyOf(now())+'T12:00:00').getTime()/864e5;
+  const rg=RANGES.find(r=>r.id===chartRange[m.id])||RANGES[2];
+  const pts=rg.days?all.filter(p=>p.t>tEnd-rg.days):all;
+  const chips=RANGES.map(r=>`<button class="mrng" type="button" data-mrange="${r.id}" aria-pressed="${r===rg}">${r.label}</button>`).join('');
+  if(!pts.length) return `<div class="mchart" data-chart="${m.id}"><div class="mhead"><b>${all[all.length-1].v} ${m.unit}</b><span class="sp">${chips}</span></div>
+    <div class="mempty">No readings in the last ${rg.days} days</div></div>`;
+  /* 1M / 3M are fixed windows ending today; All runs first reading → last */
+  let t0=rg.days?tEnd-rg.days:pts[0].t, t1=rg.days?tEnd:pts[pts.length-1].t;
   if(t1-t0<7){ const c=(t0+t1)/2; t0=c-3.5; t1=c+3.5; }
+  /* v85: target band from the pinned reading (even when it is left of the
+     window), else the first daily reading in view; compounding weekly */
+  let band=null, anc=null;
+  if(m.band){
+    anc=all.find(p=>p.k===bandAnchor[m.id])||pts.find(p=>!p.wk)||pts[0];
+    const at=(t,r)=>anc.v*Math.pow(1+r/100,(t-anc.t)/7);
+    const b0=Math.max(anc.t,t0), tt=[]; for(let i=0;i<=12;i++) tt.push(b0+(t1-b0)*i/12);
+    band={up:tt.map(t=>[t,at(t,m.band.hi)]),dn:tt.map(t=>[t,at(t,m.band.lo)])};
+  }
   let lo=Math.min(...pts.map(p=>p.v)), hi=Math.max(...pts.map(p=>p.v));
+  if(band){ hi=Math.max(hi,band.up[12][1]); lo=Math.min(lo,band.dn[0][1]); }
   const st=niceStep(Math.max(hi-lo,0.5));
   lo=Math.floor((lo-st*0.25)/st)*st; hi=Math.ceil((hi+st*0.25)/st)*st;
   const X=t=>L+(t-t0)/(t1-t0)*(W-L-R), Y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
@@ -1793,7 +1837,8 @@ function metricChartHTML(m){
   const line=pts.length>1?`<polyline class="ln" points="${xy.join(' ')}"/>`:'';
   /* dashed trend over the same window the rate caption uses */
   let tr='';
-  const tEnd=new Date(dayKeyOf(now())+'T12:00:00').getTime()/864e5;
+  const bandSvg=band?`<clipPath id="mclip-${m.id}"><rect x="${L}" y="${T}" width="${W-L-R}" height="${H-T-B}"/></clipPath>`+
+    `<path class="mband" clip-path="url(#mclip-${m.id})" d="M${band.dn.map(([t,v])=>`${f1(X(t))},${f1(Y(v))}`).join(' L')} L${band.up.slice().reverse().map(([t,v])=>`${f1(X(t))},${f1(Y(v))}`).join(' L')}Z"/>`:'';
   const win=pts.filter(p=>p.t>tEnd-m.days);
   if(win.length>=2){
     const n=win.length, sx=win.reduce((s,p)=>s+p.t,0), sy=win.reduce((s,p)=>s+p.v,0);
@@ -1818,12 +1863,16 @@ function metricChartHTML(m){
   const d=pts[last].v-pts[0].v;
   const head=`<div class="mhead"><b>${pts[last].v} ${m.unit}</b>`+
     (pts.length>1?`<span>${d>0?'+':''}${d.toFixed(1)} since ${fmtDay(pts[0].k)}</span>`:'')+
-    `<span class="sp">${pts.length} readings</span></div>`;
+    `<span class="sp">${chips}</span></div>`;
+  const sp=si!=null&&pts[si];
+  const foot=band?`<div class="mfoot"><i></i><span>+${m.band.lo}–${m.band.hi}%/wk from ${fmtDay(anc.k)}${bandAnchor[m.id]===anc.k?'':' (auto)'}</span>`+
+    (sp&&sp.k!==bandAnchor[m.id]?`<button class="link" type="button" data-band="${sp.k}">Start band here</button>`:
+     bandAnchor[m.id]?`<button class="link" type="button" data-band="">Unpin</button>`:'')+`</div>`:'';
   return `<div class="mchart" data-chart="${m.id}">${head}
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(m.label)}, ${pts.length} readings, latest ${pts[last].v} ${m.unit}">
       <defs><linearGradient id="mgrad" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0" stop-color="#D6B27C" stop-opacity=".16"/><stop offset="1" stop-color="#D6B27C" stop-opacity="0"/></linearGradient></defs>
-      ${g}${area}${line}${tr}${dots}${tip}</svg></div>`;
+      ${g}${bandSvg}${area}${line}${tr}${dots}${tip}</svg>${foot}</div>`;
 }
 function refreshMetric(m){
   const card=habEl.querySelector(`[data-metric="${m.id}"]`); if(!card) return;
@@ -2340,12 +2389,26 @@ habEl.addEventListener('click',e=>{
 /* tap anywhere on a chart → nearest reading by date; tap the same one to clear */
 habEl.addEventListener('click',e=>{
   const ch=e.target.closest('[data-chart]'); if(!ch) return;
-  const svg=ch.querySelector('svg'), m=METRICS.find(x=>x.id===ch.dataset.chart);
-  if(!svg||!m) return;
-  const r=svg.getBoundingClientRect(), pts=metricSeries(m);
-  if(!r.width||!pts.length) return;
+  const m=METRICS.find(x=>x.id===ch.dataset.chart); if(!m) return;
+  const rb=e.target.closest('[data-mrange]');
+  if(rb){
+    chartRange[m.id]=rb.dataset.mrange; chartSel[m.id]=null;
+    store.mirrorSet(MRANGE,chartRange); refreshMetric(m); return;
+  }
+  const bb=e.target.closest('[data-band]');
+  if(bb){
+    const k=bb.dataset.band;
+    if(k) bandAnchor[m.id]=k; else delete bandAnchor[m.id];
+    store.set(BANDKEY(m.id),k?{k}:{});
+    chartSel[m.id]=null; refreshMetric(m); return;
+  }
+  const svg=ch.querySelector('svg');
+  if(!svg||!e.target.closest('svg')) return;
+  const r=svg.getBoundingClientRect();
+  if(!r.width) return;
   const vx=(e.clientX-r.left)/r.width*320;
   const cs=[...svg.querySelectorAll('circle.pt')].map(c=>+c.getAttribute('cx'));
+  if(!cs.length) return;
   let bi=0; cs.forEach((x,i)=>{ if(Math.abs(x-vx)<Math.abs(cs[bi]-vx)) bi=i; });
   chartSel[m.id]=chartSel[m.id]===bi?null:bi;
   refreshMetric(m);
