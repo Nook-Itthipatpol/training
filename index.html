@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ============================================================================
-  Training Week — v83
+  Training Week — v84
   ============================================================================
 
   WORKING RULES (ask Claude to follow these on every edit)
@@ -22,6 +22,15 @@
      on the new one.
   6. Say what changed and why. A fix with no note becomes a mystery on the next
      pass — most of the comments in this file exist because of that.
+
+  v84 — body weight and waist get a chart of ALL readings, not just a trend
+  sentence. Older daily shards (24 months, same walk as export) and the
+  pre-v67 weekly `bw` on archived weeks are read once in the background; the
+  live dayLog is laid on top so a typed value redraws at once. Each chart has
+  the full line, a dashed least-squares trend over the metric's own window
+  (14 / 35 days), and a tap-to-read point. The rate sentence stays as a
+  caption under it. Waist readings under 50 are taken as INCHES and drawn
+  ×2.54 as hollow dots — display only, the stored value is never changed.
 
   v83 — three cards, Fitness / Home / Home 2, with no weekday (PLAN entries
   lose `dow`; nothing is highlighted as "today", and the copied list uses the
@@ -642,6 +651,27 @@
      selector — :empty just collapses its border/margin/padding until then,
      rather than a fallback sentence taking the space instead. */
   .trendmeta:empty{display:none;}
+  /* v84: full-history chart. Sits where the trend line used to open the card's
+     foot; the rate caption now follows it without its own rule. */
+  .mchart{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);}
+  .mchart + .trendmeta{margin-top:6px;padding-top:0;border-top:0;}
+  .mhead{display:flex;align-items:baseline;gap:10px;font-family:var(--mono);
+    font-size:var(--s4);color:var(--dim);margin-bottom:6px;}
+  .mhead b{font-size:var(--s3);color:var(--brass);font-weight:600;}
+  .mhead .sp{margin-left:auto;}
+  .mchart svg{display:block;width:100%;height:auto;cursor:crosshair;
+    -webkit-tap-highlight-color:transparent;}
+  .mchart .ax{font:9px var(--mono);fill:var(--dim);}
+  .mchart .gl{stroke:#FFFFFF0D;stroke-width:1;}
+  .mchart .ln{fill:none;stroke:var(--brass);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;}
+  .mchart .ar{fill:url(#mgrad);stroke:none;}
+  .mchart .tr{stroke:var(--muted);stroke-width:1.2;stroke-dasharray:3 3;}
+  .mchart .pt{fill:var(--brass);}
+  .mchart .pt.wk{fill:#0E1114;stroke:var(--muted);stroke-width:1.2;}
+  .mchart .pt.cv{fill:#0E1114;stroke:var(--brass);stroke-width:1.2;}
+  .mchart .sel{stroke:#FFFFFF33;stroke-width:1;}
+  .mchart .tip{font:600 10px var(--mono);fill:var(--ink);}
+  .mchart .tipbg{fill:#191D22;stroke:#FFFFFF1A;}
   .trendmeta b{color:var(--ink);font-weight:600;}
 
   /* ---------- deload tab ---------- */
@@ -1627,13 +1657,16 @@ function histWarnHTML(){
    decides its own unit and target band; it returns '' while there is not
    enough data, which .trendmeta:empty then collapses to nothing. */
 const METRICS=[
-  {id:'bw', label:'Body weight', step:0.1, days:14,
+  {id:'bw', label:'Body weight', unit:'kg', step:0.1, days:14,
    trend:(perDay,last)=>{
      if(perDay==null||!last) return '';
      const pct=perDay*7/last*100;
      return `${pct>0?'+':''}${pct.toFixed(2)}% BW/week (target 0.1-0.3)`;
    }},
-  {id:'waist', label:'Waist circumference', step:0.1, days:35,
+  {id:'waist', label:'Waist circumference', unit:'cm', step:0.1, days:35,
+   /* v84: a waist under 50 cm is not an adult waist — it is inches typed into a
+      cm box (30.5 in Sep 2026). Drawn converted, never rewritten in storage. */
+   fix:v=>v<50?{v:+(v*2.54).toFixed(1),cv:1}:null,
    trend:perDay=>{
      if(perDay==null) return '';
      const perMonth=perDay*30;
@@ -1680,10 +1713,129 @@ function metricLast(m){
 function metricMetaHTML(m){
   return `<div class="trendmeta">${m.trend(metricSlope(m),metricLast(m))}</div>`;
 }
+/* ---- v84: full-history chart ----
+   dayLog only ever holds this month and last (loadDaily stays that small on
+   purpose — it gates the tab). The chart wants everything, so older shards are
+   read once, after the tab is up, into metricHist; metricSeries lays the live
+   dayLog over it so an edit shows without a reload. Pre-v67 body weight lived
+   on the week record as `bw`; those weeks become hollow points on the Monday
+   of their ISO week, used only where no daily reading exists that day. */
+let metricHist={days:{},weeks:{}}, metricHistReady=null;
+const chartSel={};   /* metric id → selected point index (tap-to-read) */
+function isoMonday(wk){
+  const m=/^(\d{4})-W(\d{2})$/.exec(wk||''); if(!m) return null;
+  const j4=new Date(+m[1],0,4,12), dow=(j4.getDay()+6)%7;
+  const d=new Date(j4.getTime()); d.setDate(j4.getDate()-dow+(+m[2]-1)*7);
+  return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
+}
+async function loadMetricHist(){
+  const d=now(), days={}, weeks={};
+  const mks=Array.from({length:24},(_,i)=>monthKeyBack(d,i));
+  const shards=await Promise.all(mks.map(mk=>store.get(DSHARD(mk))));
+  for(let i=shards.length-1;i>=0;i--){ const sh=shards[i]; if(sh&&sh.days) Object.assign(days,sh.days); }
+  const idx=await store.get(HIDX);
+  const ys=(idx&&Array.isArray(idx.years))?idx.years:[];
+  const hs=await Promise.all(ys.map(y=>store.get(HSHARD(y))));
+  for(const h of hs) for(const r of Object.values((h&&h.weeks)||{})){
+    const bw=Number(r&&r.bw), k=isoMonday(r&&r.week);
+    if(k&&bw>0) weeks[k]=bw;
+  }
+  metricHist={days,weeks};
+}
+function metricSeries(m){
+  const rows=Object.assign({},metricHist.days,dayLog), pts=[];
+  for(const [k,row] of Object.entries(rows)){
+    const v=row&&row[m.id];
+    if(typeof v!=='number'||!isFinite(v)||v<=0) continue;
+    const f=m.fix&&m.fix(v);
+    pts.push({k,v:f?f.v:v,raw:v,cv:f?1:0});
+  }
+  if(m.id==='bw') for(const [k,v] of Object.entries(metricHist.weeks))
+    if(!rows[k]||typeof rows[k].bw!=='number') pts.push({k,v,raw:v,wk:1});
+  for(const p of pts) p.t=new Date(p.k+'T12:00:00').getTime()/864e5;
+  return pts.sort((a,b)=>a.t-b.t);
+}
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtDay=k=>`${+k.slice(8)} ${MON[+k.slice(5,7)-1]}`;
+function niceStep(span){
+  for(const s of [0.25,0.5,1,2,2.5,5,10,20]) if(span/s<=4) return s;
+  return 50;
+}
+function metricChartHTML(m){
+  const pts=metricSeries(m);
+  if(!pts.length) return `<div class="mchart" data-chart="${m.id}" hidden></div>`;
+  const W=320,H=128,L=30,R=10,T=10,B=18;
+  let t0=pts[0].t, t1=pts[pts.length-1].t;
+  if(t1-t0<7){ const c=(t0+t1)/2; t0=c-3.5; t1=c+3.5; }
+  let lo=Math.min(...pts.map(p=>p.v)), hi=Math.max(...pts.map(p=>p.v));
+  const st=niceStep(Math.max(hi-lo,0.5));
+  lo=Math.floor((lo-st*0.25)/st)*st; hi=Math.ceil((hi+st*0.25)/st)*st;
+  const X=t=>L+(t-t0)/(t1-t0)*(W-L-R), Y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  const f1=n=>n.toFixed(1);
+  let g='';
+  for(let v=lo;v<=hi+1e-9;v+=st){
+    const y=f1(Y(v));
+    g+=`<line class="gl" x1="${L}" x2="${W-R}" y1="${y}" y2="${y}"/>`+
+       `<text class="ax" x="${L-5}" y="${+y+3}" text-anchor="end">${+v.toFixed(2)}</text>`;
+  }
+  /* month ticks on the 1st; a span under a month labels its two ends instead */
+  const ticks=[]; const a=new Date(t0*864e5), z=t1*864e5;
+  for(let d=new Date(a.getFullYear(),a.getMonth()+1,1,12);d.getTime()<=z;d.setMonth(d.getMonth()+1))
+    ticks.push({t:d.getTime()/864e5,s:MON[d.getMonth()]});
+  if(!ticks.length) ticks.push({t:pts[0].t,s:fmtDay(pts[0].k)});
+  for(const tk of ticks){
+    const x=f1(X(tk.t));
+    g+=`<line class="gl" x1="${x}" x2="${x}" y1="${T}" y2="${H-B}"/>`+
+       `<text class="ax" x="${x}" y="${H-5}" text-anchor="middle">${tk.s}</text>`;
+  }
+  const xy=pts.map(p=>`${f1(X(p.t))},${f1(Y(p.v))}`);
+  const area=pts.length>1?`<path class="ar" d="M${xy[0]} L${xy.join(' L')} L${f1(X(pts[pts.length-1].t))},${H-B} L${f1(X(pts[0].t))},${H-B}Z"/>`:'';
+  const line=pts.length>1?`<polyline class="ln" points="${xy.join(' ')}"/>`:'';
+  /* dashed trend over the same window the rate caption uses */
+  let tr='';
+  const tEnd=new Date(dayKeyOf(now())+'T12:00:00').getTime()/864e5;
+  const win=pts.filter(p=>p.t>tEnd-m.days);
+  if(win.length>=2){
+    const n=win.length, sx=win.reduce((s,p)=>s+p.t,0), sy=win.reduce((s,p)=>s+p.v,0);
+    const sxy=win.reduce((s,p)=>s+p.t*p.v,0), sxx=win.reduce((s,p)=>s+p.t*p.t,0), dn=n*sxx-sx*sx;
+    if(dn){ const b=(n*sxy-sx*sy)/dn, a0=(sy-b*sx)/n, u0=win[0].t, u1=win[n-1].t;
+      tr=`<line class="tr" x1="${f1(X(u0))}" y1="${f1(Y(a0+b*u0))}" x2="${f1(X(u1))}" y2="${f1(Y(a0+b*u1))}"/>`; }
+  }
+  const last=pts.length-1;
+  const dots=pts.map((p,i)=>`<circle class="pt${p.wk?' wk':''}${p.cv?' cv':''}" cx="${f1(X(p.t))}" cy="${f1(Y(p.v))}" r="${i===last?3.2:2.2}"/>`).join('');
+  let tip='';
+  const si=chartSel[m.id];
+  if(si!=null&&pts[si]){
+    const p=pts[si], x=X(p.t), y=Y(p.v);
+    const s=`${fmtDay(p.k)} · ${p.v}${p.cv?` (${p.raw} in)`:''}${p.wk?' wk':''}`;
+    const w=s.length*5.6+10, bx=Math.min(Math.max(x-w/2,L),W-R-w), by=y>T+28?y-24:y+8;
+    tip=`<line class="sel" x1="${f1(x)}" x2="${f1(x)}" y1="${T}" y2="${H-B}"/>`+
+        `<circle cx="${f1(x)}" cy="${f1(y)}" r="4.5" fill="none" stroke="var(--ink)" stroke-width="1.2"/>`+
+        `<rect class="tipbg" x="${f1(bx)}" y="${f1(by)}" width="${f1(w)}" height="16" rx="4"/>`+
+        `<text class="tip" x="${f1(bx+w/2)}" y="${f1(by+11)}" text-anchor="middle">${esc(s)}</text>`;
+  }
+  /* neutral on purpose: up is the goal for weight, down for waist */
+  const d=pts[last].v-pts[0].v;
+  const head=`<div class="mhead"><b>${pts[last].v} ${m.unit}</b>`+
+    (pts.length>1?`<span>${d>0?'+':''}${d.toFixed(1)} since ${fmtDay(pts[0].k)}</span>`:'')+
+    `<span class="sp">${pts.length} readings</span></div>`;
+  return `<div class="mchart" data-chart="${m.id}">${head}
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(m.label)}, ${pts.length} readings, latest ${pts[last].v} ${m.unit}">
+      <defs><linearGradient id="mgrad" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#D6B27C" stop-opacity=".16"/><stop offset="1" stop-color="#D6B27C" stop-opacity="0"/></linearGradient></defs>
+      ${g}${area}${line}${tr}${dots}${tip}</svg></div>`;
+}
+function refreshMetric(m){
+  const card=habEl.querySelector(`[data-metric="${m.id}"]`); if(!card) return;
+  const ch=card.querySelector('.mchart'), meta=card.querySelector('.trendmeta');
+  if(ch) ch.outerHTML=metricChartHTML(m);
+  if(meta) meta.outerHTML=metricMetaHTML(m);
+}
 function metricCardHTML(m){
   return `<section class="hab" data-metric="${m.id}">
     <div class="habtop"><span class="habname">${esc(m.label)}</span></div>
     <div class="grid">${metricBoxesHTML(m)}</div>
+    ${metricChartHTML(m)}
     ${metricMetaHTML(m)}
   </section>`;
 }
@@ -2185,6 +2337,19 @@ habEl.addEventListener('click',e=>{
    300ms cancelled the first field's pending write and lost it — the value sat on
    screen and was never stored. Keyed by habit+field, so two fields debounce
    independently and neither can cancel the other. */
+/* tap anywhere on a chart → nearest reading by date; tap the same one to clear */
+habEl.addEventListener('click',e=>{
+  const ch=e.target.closest('[data-chart]'); if(!ch) return;
+  const svg=ch.querySelector('svg'), m=METRICS.find(x=>x.id===ch.dataset.chart);
+  if(!svg||!m) return;
+  const r=svg.getBoundingClientRect(), pts=metricSeries(m);
+  if(!r.width||!pts.length) return;
+  const vx=(e.clientX-r.left)/r.width*320;
+  const cs=[...svg.querySelectorAll('circle.pt')].map(c=>+c.getAttribute('cx'));
+  let bi=0; cs.forEach((x,i)=>{ if(Math.abs(x-vx)<Math.abs(cs[bi]-vx)) bi=i; });
+  chartSel[m.id]=chartSel[m.id]===bi?null:bi;
+  refreshMetric(m);
+});
 const habTimers={};
 /* v62: the same pending write, reachable by flushWrites when the tab goes away
    before the 300ms is up. One entry per field, cleared as soon as it has run. */
@@ -2200,8 +2365,9 @@ habEl.addEventListener('input',e=>{
       if(raw==='') delete row[mid]; else row[mid]=Number(raw);
       saveDaily(day);
       const m=METRICS.find(x=>x.id===mid);
-      const card=md.closest('[data-metric]'), meta=card&&card.querySelector('.trendmeta');
-      if(m&&meta) meta.outerHTML=metricMetaHTML(m);
+      /* v84: chart and caption both redraw; the inputs are left alone so the
+         box being typed in keeps focus */
+      if(m){ chartSel[m.id]=null; refreshMetric(m); }
     };
     habFlush[tk]=run;
     habTimers[tk]=setTimeout(run,300);
@@ -2282,6 +2448,10 @@ async function mountDaily(){
   if(!dailyReady){ perf.mark('daily:load-start'); dailyReady=loadDaily().then(()=>perf.mark('daily:load-done')); }
   await dailyReady;
   buildDaily();
+  /* v84: the chart's older months arrive after the tab is already usable */
+  if(!metricHistReady) metricHistReady=loadMetricHist()
+    .then(()=>{ if(curTab==='daily') METRICS.forEach(refreshMetric); })
+    .catch(()=>{});
 }
 const TABS=[
   {id:'week',  label:'Resistance', pane:'pane-week',  mount:buildWeek},
