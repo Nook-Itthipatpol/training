@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ============================================================================
-  Training Week — v82
+  Training Week — v83
   ============================================================================
 
   WORKING RULES (ask Claude to follow these on every edit)
@@ -22,6 +22,17 @@
      on the new one.
   6. Say what changed and why. A fix with no note becomes a mystery on the next
      pass — most of the comments in this file exist because of that.
+
+  v83 — three cards, Fitness / Home / Home 2, with no weekday (PLAN entries
+  lose `dow`; nothing is highlighted as "today", and the copied list uses the
+  card titles). Fitness: Incline Bench Press, Cable Crossover, Face Pull, Lat
+  Pulldown, Cable Y-Raise, Standing Calf Raise, Smith Squat. Home: Incline DB
+  Press, Prone Y-Raise, DB Lateral Raise, Reverse Curl → Hammer-Curl. Home 2:
+  Suitcase Carry, Neck Flexion, Neck Lateral Flexion (the three are done on top
+  of aerobic sessions; only the exercises are logged). Kept IDs: v78crossover,
+  h34, v81cabley, e14, h32, h3 (now DB Lateral Raise), h5, n2 (no longer a
+  superset). Fresh IDs: v83inclinebench, v83facepull, v83calf, v83smithsquat,
+  v83pronery, v83necklat. Removed exercises move to What to add.
 
   v82 — the Aerobic tab is removed: its pane, CSS, session list, weekly-total
   bar, MET/height maths and its tests. Logged data is NOT deleted: state.aero
@@ -838,10 +849,8 @@ const KIND={
   rest    :{accent:'#7F8D92',soft:'#7F8D9224',tint:'#7F8D920E'}
 };
 
-/* 0=Mon … 6=Sun, and the two names for it that the UI needs */
-const DOWI={MON:0,TUE:1,WED:2,THU:3,FRI:4,SAT:5,SUN:6};
+/* 0=Mon … 6=Sun; the week strips label their cells with DOW_TH */
 const DOW_TH=['M','T','W','T','F','S','S'];
-const DOW_FULL=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 
 /* ================= plan · sessions, not days =================
    v28: a session carries its own `dow` instead of being found at PLAN[dow].
@@ -855,67 +864,68 @@ const DOW_FULL=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','S
    v65: skater bounds and the cable chop left with them — the plan they were a
    warm-up for no longer opens with power work. */
 const PLAN=[
- {dow:'MON',title:'Monday',kind:'strength',items:[
-   {id:'e19',rest:'rest 2 min',name:'Flat Barbell Press',dose:'3 × 5–8',
-    target:'• Main horizontal press ของสัปดาห์; barbell ทำให้โหลดหนักกว่า incline DB วันศุกร์',
-    note:'• สะบักหุบและกดติดเบาะตลอด; เท้ายันพื้น<br>• ศอก ~45° กับลำตัว ไม่กาง 90°<br>• บาร์ลงระดับอกล่าง แตะเบา ไม่ bounce<br>• มี safety pin หรือคนช่วยเสมอเมื่อเข้าใกล้ failure'},
+/* v83: three cards with no weekday — the user trains them in whatever order the
+   week allows, so a card carries a title only. */
+ {title:'Fitness',kind:'strength',items:[
+   {id:'v83inclinebench',rest:'rest 2 min',name:'Incline Bench Press',dose:'3 × 6–10',
+    target:'• Upper chest + anterior delts with a barbell; the heavy incline press',
+    note:'• Bench ~30°; shoulder blades back and pressed into the pad, feet planted<br>• Grip just outside shoulder width; elbows ~45° from the torso<br>• Lower the bar to the upper chest with control and touch lightly, no bounce<br>• Use safety pins or a spotter whenever you are close to failure',
+    mistake:'• Bench set too steep (becomes a shoulder press) · Bouncing off the chest · Lifting the hips to finish a rep'},
    {id:'v78crossover',rest:'rest 90s',name:'Cable Crossover',dose:'2 × 8–12',
     target:'• Chest isolation with cable tension through the range',
     note:'• Set pulleys near chest height; stagger the stance and keep a soft elbow<br>• Bring the handles together in front of the chest without rolling the shoulders forward<br>• Return slowly into a comfortable chest stretch',
     mistake:'• Turning the movement into a press · Swinging the torso · Forcing the shoulder stretch'},
-   {id:'h34',rest:'rest 2 min',name:'Lats Pulldown',dose:'3 × 8–12',
+   {id:'v83facepull',rest:'rest 90s',name:'Face Pull',dose:'3 × 12–20',
+    target:'• Rear delts, external rotators and mid/lower traps; balances the pressing volume',
+    note:'• Set the rope at about face height and step back so the cable stays under tension<br>• Pull toward the face, splitting the rope apart with the elbows high and wide<br>• Finish with the hands beside the ears and the shoulder blades back and down<br>• Return slowly (~3 s) without letting the shoulders roll forward',
+    mistake:'• Pulling to the chest like a row · Leaning back to move the weight · Shrugging toward the ears'},
+   {id:'h34',rest:'rest 2 min',name:'Lat Pulldown',dose:'3 × 8–12',
     target:'• Vertical pull สำหรับ lats; เติม pattern ที่ horizontal row ไม่ครอบคลุม<br>• โหลดปรับได้ทีละขั้น จึง progress ตรงกว่า pull-up ที่ต้องเล่นกับ assistance',
     note:'• จับกว้างกว่าไหล่เล็กน้อย; นั่งให้ต้นขาล็อกใต้แป้น<br>• เริ่มด้วย depress scapula ก่อน แล้วค่อยดึงศอกลงหาซี่โครง<br>• เอนหลังได้ไม่เกิน ~15° และค้างมุมนั้นไว้ ไม่โยกตามจังหวะ<br>• ปล่อยขึ้นช้า ~3 s จนแขนเหยียดและสะบักยืดสุด<br>• Mechanical drop set: ต่อด้วย straight-arm pulldown โดยไม่พัก',
     mistake:'• โยกลำตัวเพื่อช่วยดึง · ดึงบาร์ลงหลังคอ · ROM สั้นเพราะโหลดหนักเกิน'},
-   {id:'h29',rest:'rest 90s',name:'Overhead Cable Triceps Extension',dose:'3 × 10–15',
-    target:'• Triceps, especially the long head, through an overhead stretch',
-    note:'• Face away from the cable with elbows pointing forward<br>• Keep upper arms still; extend elbows fully without swinging<br>• Return slowly into a comfortable stretch'},
    {id:'v81cabley',rest:'rest 90s',name:'Cable Y-Raise',dose:'3 × 12–20',
     target:'• Lower traps, lateral delts and scapular upward rotation with constant cable tension',
     note:'• Set both pulleys low; take the opposite handles, one in each hand<br>• Raise the arms up and out into a Y, thumbs up, to just above head height<br>• Keep the ribs down and the neck relaxed; lower slowly (~3 s)<br>• Use a light load that keeps the shoulders from shrugging',
     mistake:'• Shrugging toward the ears · Leaning back or arching the lower back · Using a load that turns it into a front raise'},
-   {id:'h24',rest:'rest 90s',name:'Cable Crunch',dose:'2 × 10–15',
-    target:'• Direct trunk flexion with adjustable cable resistance; complements back extension and suitcase carry work',
-    note:'• คุกเข่าหน้า cable สูง จับเชือกไว้ข้างหู<br>• งอตัวจากซี่โครงลงหาเชิงกราน ปล่อยหลังส่วนบนโค้ง; สะโพกอยู่กับที่<br>• ค้าง 1 s ตอนหดสุด แล้วคลายขึ้นช้า ~3 s จนรู้สึกยืด<br>• หายใจออกตอนม้วนลง',
-    mistake:'• ย่อสะโพกลงแทนการม้วนลำตัว = กลายเป็น hip hinge · ดึงด้วยแขน · load หนักจนเหลือแค่การโยก'},
-   {id:'v78backextension',rest:'rest 90s',name:'Roman Chair Back Extension',dose:'2 × 10–15',
-    target:'• Dynamic hip extension for glutes, hamstrings, and spinal erectors',
-    note:'• Set the pad below the hip crease and secure the feet<br>• Hinge at the hips with a neutral spine; lower only as far as you can control<br>• Squeeze the glutes to return until the body forms a straight line<br>• Start with body weight; add a load held at the chest when all reps stay controlled',
-    mistake:'• Hyperextending the lower back at the top · Bouncing from the bottom · Rounding the spine to gain range'},
-   {id:'v79wrist',rest:'rest 60s',name:'Wrist Extension',dose:'3 × 12–20',
-    target:'• Wrist extensors and forearm balance; complements carry and pulling grip work',
-    note:'• Rest the forearm on a bench, palm down, wrist past the edge<br>• Lift the weight with the wrist only; pause briefly at the top<br>• Lower slowly into a comfortable stretch',
-    mistake:'• Lifting the forearm off the bench · Using a load that shortens the range · Bouncing at the bottom'}
+   {id:'v83calf',rest:'rest 90s',name:'Standing Calf Raise',dose:'3 × 10–15',
+    target:'• Gastrocnemius and ankle plantarflexion strength',
+    note:'• Balls of the feet on the platform, knees straight<br>• Rise as high as possible and pause 1 s at the top<br>• Lower slowly (~3 s) into a full heel stretch<br>• Keep the ankles from rolling outward',
+    mistake:'• Bouncing at the bottom · Cutting the range short · Bending the knees to move the load'},
+   {id:'v83smithsquat',rest:'rest 2 min',name:'Smith Squat',dose:'3 × 6–10',
+    target:'• Quads, glutes and adductors on a fixed bar path; heavy loading with less balance demand',
+    note:'• Feet shoulder-width and slightly in front of the bar line, toes turned out a little<br>• Brace, then sit down between the hips to at least parallel<br>• Keep the heels down and the knees tracking over the toes<br>• Drive up through the mid-foot; re-rack the bar if form breaks',
+    mistake:'• Feet directly under the bar so the knees dive forward · Heels lifting · Cutting depth as the load rises'}
  ]},
 
- {dow:'THU',title:'Thursday',kind:'strength',items:[
-   {id:'v78stepdown',rest:'rest 90s',name:'Single-Leg Step-Down',dose:'3 × 10–15',
-    target:'• Unilateral quad work and controlled knee tracking',
-    note:'• Stand on a low step with one foot near the edge<br>• Bend the supporting knee and hip; lower slowly until the free heel lightly touches the floor<br>• Keep the pelvis level and the knee tracking over the toes<br>• Push through the supporting foot to return; complete the prescribed reps on each side',
-    mistake:'• Pushing off the free foot · Letting the knee collapse inward · Using a step too high to control'},
+ {title:'Home',kind:'strength',items:[
    {id:'e14',rest:'rest 2 min',name:'Incline DB Press',dose:'3 × 8–12',
-    target:'• Upper chest + anterior delts; main incline press ของสัปดาห์',
+    target:'• Upper chest + anterior delts; incline press ที่เป็น DB',
     note:'• Bench ~30°<br>• สะบักกดติดเบาะ; ศอก ~45° กับลำตัว<br>• ลงจนอกตึงโดยไม่ดึงไหล่หน้า แล้ว press ขึ้นให้ DB เข้าหากันเล็กน้อย<br>• Keep feet planted and avoid lifting the hips to finish a rep'},
-   {id:'h36',rest:'rest 2 min',name:'1-Arm DB Row',dose:'3 × 8–12',
-    target:'• Horizontal pull on Wednesday; unilateral work helps address left-right differences',
-    note:'• เข่าและมือข้างเดียวกันยันม้านั่ง; หลังขนานพื้นและ neutral<br>• ดึงศอกไปหลังชิดลำตัว จบด้วย scapular retraction<br>• ปล่อยลงจนแขนเหยียดและสะบักยืดสุด<br>• ต่อด้วย 1-arm Kelso shrug โดยไม่พัก: แขนเกือบตรง ดึงสะบักถอยหลัง<br>• ลำตัวนิ่ง ไม่บิดสะโพกช่วยดึง',
-    mistake:'• บิดลำตัวขึ้นทุก rep = load หนักเกิน'},
-   {id:'h32',rest:'rest 90s',name:'Reverse Curl → Hammer-Curl',dose:'3 × 8–15',
-    target:'• Brachioradialis and brachialis work with a grip change',
-    note:'• Start each set with reverse curls using a light load<br>• When clean reverse-curl reps end, switch immediately to a neutral hammer grip<br>• Finish when form breaks; keep elbows near the torso'},
-   {id:'h3',rest:'rest 90s',name:'Lateral Raise',dose:'3 × 12–20',
-    target:'• Lateral delts',
+   {id:'v83pronery',rest:'rest 90s',name:'Prone Y-Raise',dose:'2 × 12–20',
+    target:'• Lower traps and scapular upward rotation; shoulder health',
+    note:'• Lie face down (on an incline bench if you have one) with light DBs hanging<br>• Raise the arms up and out into a Y, thumbs up<br>• Pause 1 s at the top; lower slowly (~3 s)<br>• Keep the load very light and the neck relaxed',
+    mistake:'• A load that turns it into a shrug · Lifting the head or arching the lower back'},
+   {id:'h3',rest:'rest 90s',name:'DB Lateral Raise',dose:'3 × 12–20',
+    target:'• Lateral delts with dumbbells',
     note:'• เอนตัวไปหน้าเล็กน้อย<br>• ยกถึง shoulder height; eccentric ~3 s',
     mistake:'• ถ้าต้องเหวี่ยงสะโพกเพื่อยก = load หนักเกิน'},
+   {id:'h32',rest:'rest 90s',name:'Reverse Curl → Hammer-Curl',dose:'3 × 8–15',
+    target:'• Brachioradialis and brachialis work with a grip change',
+    note:'• Start each set with reverse curls using a light load<br>• When clean reverse-curl reps end, switch immediately to a neutral hammer grip<br>• Finish when form breaks; keep elbows near the torso'}
+ ]},
+
+/* Home 2 is done on top of aerobic sessions. Only these three exercises are
+   logged here; the aerobic session itself is not (the Aerobic tab went in v82). */
+ {title:'Home 2',kind:'strength',items:[
    {id:'h5',rest:'rest 90s',noWeight:0,name:'Suitcase Carry',dose:'2 × 30–60 sec',
     target:'• Anti-lateral flexion + hip stability ระหว่างเดิน<br>• เป้าหมายคือรักษาลำตัวตรงภายใต้ unilateral load',
     note:'• ใช้ straps ถือ DB/KB ข้างเดียว; ไหล่สองข้างระดับเดียวกัน ห้าม counter-lean<br>• Scapula down, chest open, เดินก้าวปกติและหายใจต่อเนื่อง<br>• เปลี่ยนข้างทันทีโดยไม่พัก; ครบสองข้าง = 1 set<br>• Progress ด้วย load ไม่ใช่เวลา; เลือกน้ำหนักจากความสามารถในการเดินตรง'},
-   {id:'n1',ss:'A',name:'Neck Extension',dose:'2 × 12–20',
-    target:'• Direct neck extensor work; complement daily isometric holds',
-    note:'• นั่งใส่ head harness; โน้มลำตัวไปหน้า ~45°<br>• 3 s eccentric + 1 s pause at stretch<br>• ขึ้นถึง neutral เท่านั้น; movement ต้อง controlled'},
-   {id:'n2',ss:'A',rest:'rest 90s',name:'Neck Flexion',dose:'2 × 12–20',
+   {id:'n2',rest:'rest 90s',name:'Neck Flexion',dose:'2 × 12–20',
     target:'• Direct neck flexor work; complement daily isometric holds',
-    note:'• นอนหงายบนม้านั่ง ศีรษะพ้นขอบ วางแผ่นน้ำหนักบนหน้าผาก (รองผ้า)<br>• Chin tuck ก่อน แล้วคง tuck ไว้ตลอด curl<br>• ถ้า chin tuck หลุด = จบ set<br>• คุมจังหวะ; ไม่ใช้ head momentum'}
+    note:'• นอนหงายบนม้านั่ง ศีรษะพ้นขอบ วางแผ่นน้ำหนักบนหน้าผาก (รองผ้า)<br>• Chin tuck ก่อน แล้วคง tuck ไว้ตลอด curl<br>• ถ้า chin tuck หลุด = จบ set<br>• คุมจังหวะ; ไม่ใช้ head momentum'},
+   {id:'v83necklat',rest:'rest 90s',name:'Neck Lateral Flexion',dose:'2 × 12–20',
+    target:'• Neck lateral flexors; adds frontal-plane work alongside flexion',
+    note:'• นอนตะแคงบนม้านั่ง ศีรษะพ้นขอบ วางแผ่นน้ำหนักบนศีรษะด้านบน (รองผ้า); ทำครบทั้งสองข้าง<br>• ทำ pure lateral flexion; no rotation<br>• คุม tempo ไม่ใช้ momentum'}
  ]}
 ];
 
@@ -1448,7 +1458,6 @@ function itemHTML(it,grouped){
 }
 function dayHTML(day,i){
   const k=KIND[day.kind];
-  const isToday = DOWI[day.dow]===dowOf(now());   /* v28: two cards can share a dow */
   /* v38: every item lives in a .grp — a superset is one group, a standalone
      exercise is a group of one. "Up next" then has a single kind of thing to
      mark, and a lone exercise highlights exactly like a pair does.
@@ -1485,7 +1494,7 @@ function dayHTML(day,i){
   }
   flush();
   const stopped = !!(state.stopped && state.stopped[i]);
-  return `<section class="day${isToday?' today':''}" data-day="${i}"
+  return `<section class="day" data-day="${i}"
     style="--accent:${k.accent};--soft:${k.soft};--tint:${k.tint}">
     <button class="head" data-toggle="${i}" aria-expanded="false">
       <span class="stk">
@@ -1898,14 +1907,11 @@ function daySupersetLines(day){
   return lines;
 }
 function planListText(){
-  const byDay=Array.from({length:7},()=>[]);
-  for(const day of PLAN){
-    byDay[DOWI[day.dow]].push(...daySupersetLines(day));
-  }
-  return byDay
-    .map((lines,i)=>({i,lines}))
+  /* v83: cards have no weekday, so the header is the card title, in PLAN order */
+  return PLAN
+    .map(day=>({title:day.title,lines:daySupersetLines(day)}))
     .filter(b=>b.lines.length)
-    .map(b=>`# ${DOW_FULL[b.i]}\n${b.lines.map(l=>`- ${l}`).join('\n')}`)
+    .map(b=>`# ${b.title}\n${b.lines.map(l=>`- ${l}`).join('\n')}`)
     .join('\n\n');
 }
 const copyListBtn=document.getElementById('copylist');
@@ -1940,12 +1946,14 @@ const ADDLIST=[
      'Hammer Curl','Lying Leg Raises → Tuck Dragon Flag → Dragon Flag',
      'Sliding Hamstring Curl','Cable Leg Extension',
      'Seated Cable Leg Curl','Single-Arm Cable Row','DB RDL',
-     'Smith Machine Squat','Reverse Pec Deck Machine',
+     'Reverse Pec Deck Machine',
      'Roman Chair Hold','Chest-Supported Row','Reverse Cable Crossover','Incline DB Curl',
-     'Incline Prone Y-Raise','Neck Lateral Flexion']},
+     'Flat Barbell Press','Overhead Cable Triceps Extension','Cable Crunch',
+     'Roman Chair Back Extension','Wrist Extension','Single-Leg Step-Down','1-Arm DB Row',
+     'Neck Extension']},
   {h:'Add when its problem arise',
    why:'ยังไม่ต้องใส่ตอนนี้ — ใส่เมื่ออาการที่ท่านั้นแก้โผล่ขึ้นมาจริง',
-   items:['Push-Up Plus','External Rotation','Standing Calf Raise']}
+   items:['Push-Up Plus','External Rotation']}
 ];
 addBtn.addEventListener('click',()=>{
   if(ioMode==='add') return ioClose();
