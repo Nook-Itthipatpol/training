@@ -95,8 +95,8 @@ async function suiteBoot() {
   await test('boots clean, paints both tabs, no errors', async () => {
     const t = await boot({ now: '2026-08-31T09:00:00+07:00' });
     eq(t.doc.body.dataset.ready, '1', 'ready flag');
-    eq(t.doc.querySelectorAll('[data-day]').length, 2, 'day cards: one per training day');
-    eq(t.doc.querySelectorAll('[data-item]').length, 16, 'exercise rows');
+    eq(t.doc.querySelectorAll('[data-day]').length, 3, 'day cards: Fitness, Home, Home 2');
+    eq(t.doc.querySelectorAll('[data-item]').length, 14, 'exercise rows');
     t.doc.querySelector('[data-tab="daily"]').click(); await tick(200);
     eq(t.doc.querySelectorAll('.hab').length, 2, 'habit cards');
     eq(t.errors, [], 'errors');
@@ -262,6 +262,7 @@ async function suiteWeek() {
 
   await test('one superset box ticks every exercise in the pair, and untick clears it', async () => {
     const t = await boot({ now: '2026-08-31T09:00:00+07:00' });
+    t.win.eval("PLAN[2].items[1].ss='A'; PLAN[2].items[2].ss='A'; buildWeek()");   /* v83: the plan has no superset, so build one */
     const g = t.doc.querySelector('[data-gcheck]');
     const ids = g.dataset.gcheck.split(',');
     ok(ids.length > 1, 'a real pair');
@@ -275,6 +276,7 @@ async function suiteWeek() {
 
   await test('a half-done superset completes rather than clears', async () => {
     const t = await boot({ now: '2026-08-31T09:00:00+07:00' });
+    t.win.eval("PLAN[2].items[1].ss='A'; PLAN[2].items[2].ss='A'; buildWeek()");
     const g = t.doc.querySelector('[data-gcheck]');
     const ids = g.dataset.gcheck.split(',');
     t.win.eval('state.checks["' + ids[0] + '"]=true');
@@ -353,53 +355,67 @@ async function suiteAero() {
     t.close();
   });
 
-  await test('v79 routine has the requested names, order, doses, and stable IDs', async () => {
+  await test('v83 routine has the requested names, order, doses, and stable IDs', async () => {
     const t = await boot({ now: '2026-08-31T09:00:00+07:00' });
     const txt = t.win.eval('planListText()');
+    eq(t.win.eval('PLAN.map(d=>d.title)'), ['Fitness','Home','Home 2'], 'card titles');
+    ok(t.win.eval('PLAN.every(d=>!("dow" in d))'), 'cards carry no weekday');
     eq(t.win.eval('PLAN.map(d=>d.items.map(it=>it.name))'), [
-      ['Flat Barbell Press','Cable Crossover','Lats Pulldown','Overhead Cable Triceps Extension','Cable Y-Raise','Cable Crunch','Roman Chair Back Extension','Wrist Extension'],
-      ['Single-Leg Step-Down','Incline DB Press','1-Arm DB Row','Reverse Curl → Hammer-Curl','Lateral Raise','Suitcase Carry','Neck Extension','Neck Flexion']
-    ], 'day order');
+      ['Incline Bench Press','Cable Crossover','Face Pull','Lat Pulldown','Cable Y-Raise','Standing Calf Raise','Smith Squat'],
+      ['Incline DB Press','Prone Y-Raise','DB Lateral Raise','Reverse Curl → Hammer-Curl'],
+      ['Suitcase Carry','Neck Flexion','Neck Lateral Flexion']
+    ], 'card order');
     eq(t.win.eval('PLAN.map(d=>d.items.map(it=>it.dose))'), [
-      ['3 × 5–8','2 × 8–12','3 × 8–12','3 × 10–15','3 × 12–20','2 × 10–15','2 × 10–15','3 × 12–20'],
-      ['3 × 10–15','3 × 8–12','3 × 8–12','3 × 8–15','3 × 12–20','2 × 30–60 sec','2 × 12–20','2 × 12–20']
+      ['3 × 6–10','2 × 8–12','3 × 12–20','3 × 8–12','3 × 12–20','3 × 10–15','3 × 6–10'],
+      ['3 × 8–12','2 × 12–20','3 × 12–20','3 × 8–15'],
+      ['2 × 30–60 sec','2 × 12–20','2 × 12–20']
     ], 'doses');
     eq(t.win.eval('PLAN.map(d=>d.items.map(it=>it.ss||null))'), [
-      [null,null,null,null,null,null,null,null],
-      [null,null,null,null,null,null,'A','A']
-    ], 'superset adjacency');
+      [null,null,null,null,null,null,null],
+      [null,null,null,null],
+      [null,null,null]
+    ], 'no supersets');
     eq(t.win.eval('PLAN.map(d=>d.items.map(it=>it.id))'), [
-      ['e19','v78crossover','h34','h29','v81cabley','h24','v78backextension','v79wrist'],
-      ['v78stepdown','e14','h36','h32','h3','h5','n1','n2']
-    ], 'moved exercises keep their IDs; new movements use new IDs');
-    ok(t.win.eval("PLAN.flatMap(d=>d.items).filter(it=>['h34','h36'].includes(it.id)).every(it=>it.note.includes('โดยไม่พัก'))"), 'retained movements keep their technique cues');
-    eq([...t.doc.querySelectorAll('[data-gcheck]')].map(b => b.dataset.gcheck), ['n1,n2'], 'only the requested supersets render');
+      ['v83inclinebench','v78crossover','v83facepull','h34','v81cabley','v83calf','v83smithsquat'],
+      ['e14','v83pronery','h3','h32'],
+      ['h5','n2','v83necklat']
+    ], 'kept exercises keep their IDs; new movements use new IDs');
+    ok(t.win.eval("PLAN.flatMap(d=>d.items).filter(it=>it.id==='h34').every(it=>it.note.includes('โดยไม่พัก'))"), 'retained movements keep their technique cues');
+    eq([...t.doc.querySelectorAll('[data-gcheck]')].length, 0, 'no superset boxes render');
     ok(!txt.includes('DB RDL') && !txt.includes('Single-Arm Seated Cable Fly'), 'deferred exercises are absent from the plan');
     t.close();
   });
 
+  await test('v83 · cards are headed by title only and none is marked as today', async () => {
+    const t = await boot({ now: '2026-08-31T09:00:00+07:00' });
+    eq([...t.doc.querySelectorAll('.day .title')].map(x => x.textContent), ['Fitness','Home','Home 2'], 'card headers');
+    eq(t.doc.querySelectorAll('.day.today').length, 0, 'no card is highlighted for the weekday');
+    eq(t.errors, [], 'errors');
+    t.close();
+  });
+
   await test('v78 · moved exercises keep logs and new movements cannot inherit retired records', async () => {
-    const weights = { h36: '30', h29: '15', v74curl: '12', t1: '70', h26: '25', h35: '40', e4: '20' };
-    const reps = { h36: '11', h29: '12', v74curl: '10', t1: '8', h35: '9' };
+    const weights = { e14: '30', h32: '15', h36: '25', v74curl: '12', t1: '70', h26: '25', h35: '40', e4: '20' };
+    const reps = { e14: '11', h32: '12', v74curl: '10', t1: '8', h35: '9' };
     const history = JSON.stringify({ v: 1, weeks: {
-      '2026-W34': { week: '2026-W34', items: { h36: { done: 1, w: 28, r: 10 }, t1: { done: 1, w: 65 }, h26: { done: 1, w: 25 } } }
+      '2026-W34': { week: '2026-W34', items: { e14: { done: 1, w: 28, r: 10 }, t1: { done: 1, w: 65 }, h26: { done: 1, w: 25 } } }
     } });
     const t = await boot({ now: '2026-08-31T09:00:00+07:00', seed: {
       'trainweek:v11': STATE({ weights, reps }),
       'trainweek:hist:index': JSON.stringify({ years: [2026] }),
       'trainweek:hist:2026': history
     } });
-    for (const [id, day] of [['h36','1'],['h29','0']]) {
+    for (const [id, day] of [['e14','1'],['h32','1']]) {
       const field = t.doc.querySelector('[data-wt="'+id+'"]');
       eq(field.closest('[data-day]').dataset.day, day, 'moved to requested day: '+id);
       eq(field.value, weights[id], 'weight retained: '+id);
       eq(t.doc.querySelector('[data-rp="'+id+'"]').value, reps[id], 'reps retained: '+id);
     }
-    ok(t.doc.querySelector('[data-item="h36"]').nextElementSibling.textContent.includes('28 kg · 10 reps'), 'row history follows its move');
-    for (const id of ['t1','h26','h35','e4','h28','v74cablelat']) {
+    ok(t.doc.querySelector('[data-item="e14"]').nextElementSibling.textContent.includes('28 kg · 10 reps'), 'row history follows its move');
+    for (const id of ['t1','h26','h35','e4','h28','v74cablelat','h36','n1','n3','v79cablelat']) {
       ok(!t.doc.querySelector('[data-item="'+id+'"]'), 'retired slot absent: '+id);
     }
-    for (const id of ['v81cabley','v79wrist']) {
+    for (const id of ['v83inclinebench','v83facepull','v83calf','v83smithsquat','v83pronery','v83necklat']) {
       eq(t.doc.querySelector('[data-wt="'+id+'"]').value, '', 'new weight starts empty: '+id);
       eq(t.doc.querySelector('[data-rp="'+id+'"]').value, '', 'new reps start empty: '+id);
     }
@@ -411,9 +427,9 @@ async function suiteAero() {
   await test('the copied exercise list suffixes each resistance name with its dose', async () => {
     const t = await boot({ now: '2026-08-31T09:00:00+07:00' });
     const txt = t.win.eval('planListText()');
-    ok(txt.includes('- Flat Barbell Press — 3 × 5–8'), 'name first, sets × reps suffixed, bulleted');
+    ok(txt.includes('- Incline Bench Press — 3 × 6–10'), 'name first, sets × reps suffixed, bulleted');
     ok(!txt.includes('Warm-up —'), 'Warm-up is absent from the plan');
-    eq(t.win.eval(`PLAN.map(d=>d.items.some(it=>it.name==='Warm-up'))`), [false,false],
+    eq(t.win.eval(`PLAN.map(d=>d.items.some(it=>it.name==='Warm-up'))`), [false,false,false],
       'no resistance day contains a Warm-up item');
     t.close();
   });
@@ -421,12 +437,13 @@ async function suiteAero() {
   await test('the copied exercise list writes each superset as one bulleted line', async () => {
     const t = await boot({ now: '2026-08-31T09:00:00+07:00' });
     const txt = t.win.eval('planListText()');
-    ok(txt.includes('# Monday\n- Flat Barbell Press — 3 × 5–8'), 'Monday starts with standalone flat press');
-    ok(txt.includes('- Lats Pulldown — 3 × 8–12'), 'Monday pulldown is a standalone drop set');
-    ok(txt.includes('- Cable Crossover — 2 × 8–12\n- Lats Pulldown — 3 × 8–12\n- Overhead Cable Triceps Extension — 3 × 10–15\n- Cable Y-Raise — 3 × 12–20\n- Cable Crunch — 2 × 10–15\n- Roman Chair Back Extension — 2 × 10–15\n- Wrist Extension — 3 × 12–20'), 'Monday order and doses');
-    ok(txt.includes('# Thursday\n- Single-Leg Step-Down — 3 × 10–15\n- Incline DB Press — 3 × 8–12\n- 1-Arm DB Row — 3 × 8–12\n- Reverse Curl → Hammer-Curl — 3 × 8–15\n- Lateral Raise — 3 × 12–20\n- Suitcase Carry — 2 × 30–60'), 'Thursday order and doses');
-    ok(txt.includes('- Superset A: Neck Extension — 2 × 12–20 + Neck Flexion — 2 × 12–20'), 'Thursday neck superset');
-    eq((txt.match(/Superset /g)||[]).length, 1, 'only one superset in the copied list');
+    ok(txt.startsWith('# Fitness\n- Incline Bench Press — 3 × 6–10\n- Cable Crossover — 2 × 8–12\n- Face Pull — 3 × 12–20\n- Lat Pulldown — 3 × 8–12\n- Cable Y-Raise — 3 × 12–20\n- Standing Calf Raise — 3 × 10–15\n- Smith Squat — 3 × 6–10'), 'Fitness order and doses');
+    ok(txt.includes('\n\n# Home\n- Incline DB Press — 3 × 8–12\n- Prone Y-Raise — 2 × 12–20\n- DB Lateral Raise — 3 × 12–20\n- Reverse Curl → Hammer-Curl — 3 × 8–15'), 'Home order and doses');
+    ok(txt.endsWith('\n\n# Home 2\n- Suitcase Carry — 2 × 30–60\n- Neck Flexion — 2 × 12–20\n- Neck Lateral Flexion — 2 × 12–20'), 'Home 2 order and doses');
+    t.win.eval("PLAN[2].items[1].ss='A'; PLAN[2].items[2].ss='A'");
+    ok(t.win.eval('planListText()').includes('- Superset A: Neck Flexion — 2 × 12–20 + Neck Lateral Flexion — 2 × 12–20'), 'a superset still collapses to one line');
+    t.win.eval("PLAN[2].items[1].ss=null; PLAN[2].items[2].ss=null");
+    eq((txt.match(/Superset /g)||[]).length, 0, 'no superset in the copied list');
     t.close();
   });
 
@@ -446,9 +463,10 @@ async function suiteAero() {
       'Hammer Curl','Lying Leg Raises → Tuck Dragon Flag → Dragon Flag',
       'Sliding Hamstring Curl','Cable Leg Extension',
       'Seated Cable Leg Curl','Single-Arm Cable Row','DB RDL',
-      'Smith Machine Squat','Reverse Pec Deck Machine','Roman Chair Hold','Chest-Supported Row',
-      'Reverse Cable Crossover','Incline DB Curl','Incline Prone Y-Raise','Neck Lateral Flexion',
-      'Push-Up Plus','External Rotation','Standing Calf Raise'], 'both queues contain the updated exercises');
+      'Reverse Pec Deck Machine','Roman Chair Hold','Chest-Supported Row',
+      'Reverse Cable Crossover','Incline DB Curl','Flat Barbell Press','Overhead Cable Triceps Extension',
+      'Cable Crunch','Roman Chair Back Extension','Wrist Extension','Single-Leg Step-Down','1-Arm DB Row',
+      'Neck Extension','Push-Up Plus','External Rotation'], 'both queues contain the updated exercises');
     ok(!io.querySelector('.addul input, .addul button'), 'nothing in the list is tickable');
     btn.click(); await tick(10);
     ok(io.hidden, 'a second press closes it');
@@ -472,14 +490,15 @@ async function suiteAero() {
     const heads = [...t.doc.querySelectorAll('[data-toggle]')];
     const add = t.doc.getElementById('addlist');
     const open = () => heads.map(h => h.getAttribute('aria-expanded'));
-    heads[0].click(); eq(open(), ['true','false'], 'Monday opens');
-    heads[1].click(); eq(open(), ['false','true'], 'Thursday closes Monday');
-    add.click(); eq(open(), ['false','false'], 'What to add closes Thursday');
+    heads[0].click(); eq(open(), ['true','false','false'], 'Fitness opens');
+    heads[1].click(); eq(open(), ['false','true','false'], 'Home closes Fitness');
+    heads[2].click(); eq(open(), ['false','false','true'], 'Home 2 closes Home');
+    add.click(); eq(open(), ['false','false','false'], 'What to add closes Home 2');
     eq(add.getAttribute('aria-expanded'), 'true', 'What to add opens');
-    heads[0].click(); eq(open(), ['true','false'], 'Monday reopens');
-    eq(add.getAttribute('aria-expanded'), 'false', 'Monday closes What to add');
+    heads[0].click(); eq(open(), ['true','false','false'], 'Fitness reopens');
+    eq(add.getAttribute('aria-expanded'), 'false', 'Fitness closes What to add');
     ok(t.doc.getElementById('io').hidden, 'the add panel is hidden');
-    heads[0].click(); eq(open(), ['false','false'], 'pressing an open day closes it');
+    heads[0].click(); eq(open(), ['false','false','false'], 'pressing an open day closes it');
     t.close();
   });
 
@@ -489,10 +508,10 @@ async function suiteAero() {
       seed: { 'trainweek:v11': STATE({ aero: [{ s: 'a1', d: 1, t: 'incline', min: '45', kmh: '5.5', grade: '10' }] }) }
     });
     const txt = t.win.eval('planListText()');
-    ok(/^# Monday\n/.test(txt), 'day is an h1 header');
-    ok(!txt.includes('Tuesday'), 'a logged aerobic session with no resistance plan prints no day at all');
+    ok(/^# Fitness\n/.test(txt), 'card title is an h1 header');
+    ok(!/Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday/.test(txt), 'no weekday appears in the list');
     ok(!txt.includes('Incline walk'), 'aerobic/cardio sessions are excluded from the list');
-    ok(!txt.includes('Saturday'), 'a day with nothing logged is not printed');
+    eq((txt.match(/^# /gm)||[]).length, 3, 'one header per card');
     t.close();
   });
 
