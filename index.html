@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ============================================================================
-  Training Week — v85
+  Training Week — v86
   ============================================================================
 
   WORKING RULES (ask Claude to follow these on every edit)
@@ -22,6 +22,13 @@
      on the new one.
   6. Say what changed and why. A fix with no note becomes a mystery on the next
      pass — most of the comments in this file exist because of that.
+
+  v86 — the pinned target-band anchor travels with export/import, as
+  dump.settings.band = {bw:'YYYY-MM-DD'}. Import follows the same rule as days
+  and weeks: it never overwrites — a pin already on this device wins. Older
+  dumps without `settings` import exactly as before. Also: import now drops
+  the chart's cached older months (metricHistReady), which v84–v85 kept, so
+  imported history showed on the chart only after a reload.
 
   v85 — range chips (1M / 3M / All) on both charts, kept per chart as a UI
   preference (ui:mrange, local mirror only). Body weight gets its target band,
@@ -2037,6 +2044,13 @@ async function buildDump(){
     const mk=monthKeyBack(d,i), sh=await store.get(DSHARD(mk));
     if(sh) dump.daily[mk]=sh;
   }
+  /* v86: chart settings worth keeping across versions — the band anchor only */
+  const band={};
+  for(const m of METRICS) if(m.band){
+    const b=await store.get(BANDKEY(m.id));
+    if(b&&typeof b.k==='string'&&b.k) band[m.id]=b.k;
+  }
+  if(Object.keys(band).length) dump.settings={band};
   return dump;
 }
 function countWeeks(dump){
@@ -2197,10 +2211,20 @@ async function runImport(dump){
     for(const dk of Object.keys(inc.days)) if(!cur.days[dk]) cur.days[dk]=inc.days[dk];
     await store.set(DSHARD(mk),cur);
   }
+  /* v86: band anchor, only where this device has none pinned */
+  const band=dump.settings&&dump.settings.band;
+  if(band&&typeof band==='object') for(const m of METRICS) if(m.band){
+    const k=band[m.id];
+    if(typeof k!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(k)) continue;
+    const cur=await store.get(BANDKEY(m.id));
+    if(cur&&cur.k) continue;
+    await store.set(BANDKEY(m.id),{k});
+  }
   if(dump.current){ applyState(dump.current); await store.set(KEY,state); }
   await loadHist();
   await rollIfStale();
   dailyReady=null;                     /* next mount re-reads the month shards */
+  metricHistReady=null;                /* v86: …and the chart's older months + band */
   buildWeek();
   if(curTab==='daily') await mountDaily();
 }

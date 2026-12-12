@@ -1085,6 +1085,42 @@ async function suiteCharts() {
     ok(/from 19 Oct(?! \(auto)/.test(t.doc.querySelector('[data-chart="bw"] .mfoot').textContent), 'pinned anchor shown');
     eq(t.errors, [], 'no errors'); t.close();
   });
+
+  const importDump = async (t, dump) => {
+    t.doc.getElementById('import').click(); await tick(40);
+    t.doc.getElementById('ioin').value = JSON.stringify(dump);
+    t.doc.querySelector('[data-iocheck]').click(); await tick(40);
+    t.doc.querySelector('[data-iogo]').click(); await tick(600);
+  };
+  const bandDump = k => ({ exported: '2026-12-11T00:00:00Z', app: 'training-week-v52',
+    current: JSON.parse(STATE({ weekStart: '2026-12-07' })), history: {},
+    daily: { '2026-10': { v: 1, days: { '2026-10-19': { bw: 67.1 } } } }, settings: { band: { bw: k } } });
+
+  await test('v86 · export carries the pinned band anchor', async () => {
+    const s = seed(); s['ui:band:bw'] = JSON.stringify({ k: '2026-10-19' });
+    const t = await boot({ now: '2026-12-11T09:00:00+07:00', seed: s });
+    eq((await t.win.eval('buildDump()')).settings, { band: { bw: '2026-10-19' } }, 'settings.band');
+    const t2 = await boot({ now: '2026-12-11T09:00:00+07:00', seed: seed() });
+    eq((await t2.win.eval('buildDump()')).settings, undefined, 'nothing pinned → no settings');
+    t.close(); t2.close();
+  });
+
+  await test('v86 · import sets the anchor and redraws, but never overwrites a pin', async () => {
+    const t = await boot({ now: '2026-12-11T09:00:00+07:00', seed: seed() });
+    t.doc.querySelector('[data-tab="daily"]').click(); await tick(250);
+    await importDump(t, bandDump('2026-10-19'));
+    eq(JSON.parse(t.mem.get('ui:band:bw')).k, '2026-10-19', 'stored');
+    ok(/from 19 Oct(?! \(auto)/.test(t.doc.querySelector('[data-chart="bw"] .mfoot').textContent), 'chart uses it without reload');
+    eq(t.errors, [], 'no errors'); t.close();
+
+    const s = seed(); s['ui:band:bw'] = JSON.stringify({ k: '2026-12-03' });
+    const t2 = await boot({ now: '2026-12-11T09:00:00+07:00', seed: s });
+    await importDump(t2, bandDump('2026-10-19'));
+    eq(JSON.parse(t2.mem.get('ui:band:bw')).k, '2026-12-03', 'local pin kept');
+    await importDump(t2, bandDump('junk'));
+    eq(JSON.parse(t2.mem.get('ui:band:bw')).k, '2026-12-03', 'malformed ignored');
+    eq(t2.errors, [], 'no errors'); t2.close();
+  });
 }
 
 /* =========================================================================
