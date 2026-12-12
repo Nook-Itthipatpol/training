@@ -1026,6 +1026,104 @@ async function suiteReps() {
 }
 
 /* =========================================================================
+   v84 · full-history body-metric charts
+   ========================================================================= */
+async function suiteCharts() {
+  console.log('\n[charts]');
+  const seed = () => ({
+    'trainweek:v11': STATE({ weekStart: '2026-12-07' }),
+    'trainweek:hist:index': JSON.stringify({ years: [2026] }),
+    'trainweek:hist:2026': JSON.stringify({ v: 1, weeks: { '2026-W37': { week: '2026-W37', ended: '2026-09-14', items: {}, bw: 65 } } }),
+    'daily:log:2026-09': JSON.stringify({ v: 1, days: { '2026-09-28': { bw: 67.5, waist: 30.5 } } }),
+    'daily:log:2026-10': JSON.stringify({ v: 1, days: { '2026-10-19': { bw: 67.1, waist: 72.5 } } }),
+    'daily:log:2026-12': JSON.stringify({ v: 1, days: { '2026-12-03': { bw: 68, waist: 75 } } })
+  });
+
+  await test('v84 · charts plot every month on record, not just the loaded two', async () => {
+    const t = await boot({ now: '2026-12-11T09:00:00+07:00', seed: seed() });
+    t.doc.querySelector('[data-tab="daily"]').click(); await tick(250);
+    const bw = t.doc.querySelector('[data-chart="bw"]'), wa = t.doc.querySelector('[data-chart="waist"]');
+    eq(bw.querySelectorAll('circle.pt').length, 4, 'bw: weekly W37 + Sep + Oct + Dec');
+    eq(bw.querySelectorAll('circle.pt.wk').length, 1, 'archived weekly bw is a hollow point');
+    eq(wa.querySelectorAll('circle.pt').length, 3, 'waist: Sep + Oct + Dec');
+    eq(wa.querySelectorAll('circle.pt.cv').length, 1, 'inches reading flagged');
+    eq(JSON.parse(t.mem.get('daily:log:2026-09')).days['2026-09-28'].waist, 30.5, 'stored waist untouched');
+    eq(t.errors, [], 'no errors'); t.close();
+  });
+
+  await test('v84 · a typed reading redraws the chart immediately', async () => {
+    const t = await boot({ now: '2026-12-11T09:00:00+07:00', seed: seed() });
+    t.doc.querySelector('[data-tab="daily"]').click(); await tick(250);
+    input(t.win, t.doc.querySelector('[data-mday="bw:2026-12-11"]'), '69.2'); await tick(400);
+    const bw = t.doc.querySelector('[data-chart="bw"]');
+    eq(bw.querySelectorAll('circle.pt').length, 5, 'new point drawn');
+    ok(/69\.2 kg/.test(bw.querySelector('.mhead').textContent), 'header shows latest');
+    eq(t.errors, [], 'no errors'); t.close();
+  });
+
+  await test('v85 · range chips filter points and are remembered', async () => {
+    const t = await boot({ now: '2026-12-11T09:00:00+07:00', seed: seed() });
+    t.doc.querySelector('[data-tab="daily"]').click(); await tick(250);
+    t.doc.querySelector('[data-chart="bw"] [data-mrange="1m"]').click(); await tick(20);
+    const bw = t.doc.querySelector('[data-chart="bw"]');
+    eq(bw.querySelectorAll('circle.pt').length, 1, '1M: only 3 Dec');
+    eq(bw.querySelector('[data-mrange="1m"]').getAttribute('aria-pressed'), 'true', 'chip pressed');
+    eq(t.doc.querySelectorAll('[data-chart="waist"] circle.pt').length, 3, 'waist chart unaffected');
+    eq(JSON.parse(t.win.localStorage.getItem('ui:mrange')).bw, '1m', 'saved');
+    eq(t.errors, [], 'no errors'); t.close();
+  });
+
+  await test('v85 · weight band starts at a pinned reading and is stored', async () => {
+    const t = await boot({ now: '2026-12-11T09:00:00+07:00', seed: seed() });
+    t.doc.querySelector('[data-tab="daily"]').click(); await tick(250);
+    ok(t.doc.querySelector('[data-chart="bw"] path.mband'), 'band drawn');
+    ok(!t.doc.querySelector('[data-chart="waist"] path.mband'), 'no band on waist');
+    ok(/from 28 Sep \(auto\)/.test(t.doc.querySelector('[data-chart="bw"] .mfoot').textContent), 'auto anchor = first daily reading');
+    t.win.eval("chartSel.bw=2; refreshMetric(METRICS[0])");
+    t.doc.querySelector('[data-chart="bw"] [data-band]').click(); await tick(40);
+    eq(JSON.parse(t.mem.get('ui:band:bw')).k, '2026-10-19', 'anchor stored');
+    ok(/from 19 Oct(?! \(auto)/.test(t.doc.querySelector('[data-chart="bw"] .mfoot').textContent), 'pinned anchor shown');
+    eq(t.errors, [], 'no errors'); t.close();
+  });
+
+  const importDump = async (t, dump) => {
+    t.doc.getElementById('import').click(); await tick(40);
+    t.doc.getElementById('ioin').value = JSON.stringify(dump);
+    t.doc.querySelector('[data-iocheck]').click(); await tick(40);
+    t.doc.querySelector('[data-iogo]').click(); await tick(600);
+  };
+  const bandDump = k => ({ exported: '2026-12-11T00:00:00Z', app: 'training-week-v52',
+    current: JSON.parse(STATE({ weekStart: '2026-12-07' })), history: {},
+    daily: { '2026-10': { v: 1, days: { '2026-10-19': { bw: 67.1 } } } }, settings: { band: { bw: k } } });
+
+  await test('v86 · export carries the pinned band anchor', async () => {
+    const s = seed(); s['ui:band:bw'] = JSON.stringify({ k: '2026-10-19' });
+    const t = await boot({ now: '2026-12-11T09:00:00+07:00', seed: s });
+    eq((await t.win.eval('buildDump()')).settings, { band: { bw: '2026-10-19' } }, 'settings.band');
+    const t2 = await boot({ now: '2026-12-11T09:00:00+07:00', seed: seed() });
+    eq((await t2.win.eval('buildDump()')).settings, undefined, 'nothing pinned → no settings');
+    t.close(); t2.close();
+  });
+
+  await test('v86 · import sets the anchor and redraws, but never overwrites a pin', async () => {
+    const t = await boot({ now: '2026-12-11T09:00:00+07:00', seed: seed() });
+    t.doc.querySelector('[data-tab="daily"]').click(); await tick(250);
+    await importDump(t, bandDump('2026-10-19'));
+    eq(JSON.parse(t.mem.get('ui:band:bw')).k, '2026-10-19', 'stored');
+    ok(/from 19 Oct(?! \(auto)/.test(t.doc.querySelector('[data-chart="bw"] .mfoot').textContent), 'chart uses it without reload');
+    eq(t.errors, [], 'no errors'); t.close();
+
+    const s = seed(); s['ui:band:bw'] = JSON.stringify({ k: '2026-12-03' });
+    const t2 = await boot({ now: '2026-12-11T09:00:00+07:00', seed: s });
+    await importDump(t2, bandDump('2026-10-19'));
+    eq(JSON.parse(t2.mem.get('ui:band:bw')).k, '2026-12-03', 'local pin kept');
+    await importDump(t2, bandDump('junk'));
+    eq(JSON.parse(t2.mem.get('ui:band:bw')).k, '2026-12-03', 'malformed ignored');
+    eq(t2.errors, [], 'no errors'); t2.close();
+  });
+}
+
+/* =========================================================================
    run
    ========================================================================= */
 (async () => {
@@ -1041,6 +1139,7 @@ async function suiteReps() {
   await suiteDurability();
   await suiteMarkup();
   await suiteReps();
+  await suiteCharts();
   console.log('\n' + '='.repeat(58));
   console.log(pass + ' passed, ' + fail + ' failed');
   if (fail) { console.log('\nfailures:'); failures.forEach(([n, m]) => console.log('  · ' + n + '\n      ' + m)); }
