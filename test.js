@@ -98,7 +98,9 @@ async function suiteBoot() {
     eq(t.doc.querySelectorAll('[data-day]').length, 3, 'day cards: Fitness, Home, Home 2');
     eq(t.doc.querySelectorAll('[data-item]').length, 14, 'exercise rows');
     t.doc.querySelector('[data-tab="daily"]').click(); await tick(200);
-    eq(t.doc.querySelectorAll('.hab').length, 2, 'habit cards');
+    /* v67/v68: body weight and waist are .hab cards too, after the habits */
+    eq(t.doc.querySelectorAll('.hab:not([data-metric])').length, 2, 'habit cards');
+    eq([...t.doc.querySelectorAll('.hab[data-metric]')].map(e => e.dataset.metric), ['bw', 'waist'], 'metric cards');
     eq(t.errors, [], 'errors');
     t.close();
   });
@@ -189,7 +191,9 @@ async function suiteRollover() {
     const wk = Object.keys(shard.weeks)[0];
     eq(shard.weeks[wk].items, { h2: { done: 1, w: 40 } }, 'archived items');
     eq(shard.weeks[wk].aero, [{ t: 'run', d: 1, min: 30, km: 5 }], 'archived aero');
-    eq(shard.weeks[wk].bw, 70, 'archived body weight');
+    /* v67: body weight lives on the daily log, not the week — a leftover
+       state.bw from an older build is not carried into the archive */
+    eq(shard.weeks[wk].bw, undefined, 'no weekly body weight archived');
     eq(JSON.parse(t.mem.get('trainweek:v11')).weekStart, '2026-08-31', 'new week start');
     eq(JSON.parse(t.mem.get('trainweek:hist:index')).years, [2026], 'year index');
     eq(t.errors, [], 'errors');
@@ -629,7 +633,9 @@ async function suiteTransfer() {
     t.doc.getElementById('ioin').value = JSON.stringify(dump);
     t.doc.querySelector('[data-iocheck]').click(); await tick(40);
     t.doc.querySelector('[data-iogo]').click(); await tick(600);
-    eq(t.win.eval('state.bw'), '71', 'current week');
+    eq(t.win.eval('state.weights.h2'), '55', 'current week');
+    eq(t.win.eval('state.checks.h2'), true, 'current week ticks');
+    eq(JSON.parse(t.mem.get('daily:log:2026-08')).days['2026-08-05'], { x3: 1 }, 'daily log');
     eq(t.win.eval('histRecs.length'), 1, 'history');
     eq(t.errors, [], 'errors');
     t.close();
@@ -719,7 +725,7 @@ async function suiteDurability() {
     eq(t.doc.body.dataset.ready, '1', 'still booted');
     eq(t.win.eval('typeof state.weights'), 'object', 'weights coerced to an object');
     eq(t.win.eval('state.aero.length'), 1, 'junk aero entries dropped');
-    eq(t.win.eval('state.bw'), '', 'body weight coerced');
+    eq(t.win.eval("'bw' in state"), false, 'retired body-weight field dropped');
     eq(t.errors, [], 'no errors');
     /* and a weight typed after loading a corrupt blob must actually stick */
     t.doc.querySelector('[data-tab="week"]').click(); await tick(40);
