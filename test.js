@@ -366,12 +366,12 @@ async function suiteAero() {
     ok(t.win.eval('PLAN.every(d=>!("dow" in d))'), 'cards carry no weekday');
     eq(t.win.eval('PLAN.map(d=>d.items.map(it=>it.name))'), [
       ['Incline Bench Press','Cable Crossover','Face Pull','Lat Pulldown','Cable Y-Raise','Standing Calf Raise','Smith Squat'],
-      ['Incline DB Press','Prone Y-Raise','DB Lateral Raise','1-Arm DB Row','Reverse Curl → Hammer-Curl','Wrist Extension'],
+      ['Incline DB Press','Prone Y-Raise','DB Lateral Raise','1-Arm DB Row','Reverse Curl → Hammer-Curl','Wrist Roller'],
       ['Suitcase Carry','Neck Flexion','Neck Lateral Flexion']
     ], 'card order');
     eq(t.win.eval('PLAN.map(d=>d.items.map(it=>it.dose))'), [
       ['3 × 6–10','2 × 8–12','3 × 12–20','3 × 8–12','3 × 12–20','3 × 10–15','3 × 6–10'],
-      ['3 × 8–12','2 × 12–20','3 × 12–20','3 × 8–12','3 × 8–15','3 × 12–20'],
+      ['3 × 8–12','2 × 12–20','3 × 12–20','3 × 8–12','3 × 8–15','3 × 2–3'],
       ['2 × 30–60 sec','2 × 12–20','2 × 12–20']
     ], 'doses');
     eq(t.win.eval('PLAN.map(d=>d.items.map(it=>it.ss||null))'), [
@@ -381,7 +381,7 @@ async function suiteAero() {
     ], 'no supersets');
     eq(t.win.eval('PLAN.map(d=>d.items.map(it=>it.id))'), [
       ['v83inclinebench','v78crossover','v83facepull','h34','v81cabley','v83calf','v83smithsquat'],
-      ['e14','v83pronery','h3','h36','h32','v79wrist'],
+      ['e14','v83pronery','h3','h36','h32','v89wristroller'],
       ['h5','n2','v83necklat']
     ], 'kept exercises keep their IDs; new movements use new IDs');
     ok(t.win.eval("PLAN.flatMap(d=>d.items).filter(it=>it.id==='h34').every(it=>it.note.includes('โดยไม่พัก'))"), 'retained movements keep their technique cues');
@@ -409,17 +409,17 @@ async function suiteAero() {
       'trainweek:hist:index': JSON.stringify({ years: [2026] }),
       'trainweek:hist:2026': history
     } });
-    for (const [id, day] of [['e14','1'],['h36','1'],['h32','1'],['v79wrist','1']]) {
+    for (const [id, day] of [['e14','1'],['h36','1'],['h32','1']]) {
       const field = t.doc.querySelector('[data-wt="'+id+'"]');
       eq(field.closest('[data-day]').dataset.day, day, 'moved to requested day: '+id);
       eq(field.value, weights[id], 'weight retained: '+id);
       eq(t.doc.querySelector('[data-rp="'+id+'"]').value, reps[id], 'reps retained: '+id);
     }
     ok(t.doc.querySelector('[data-item="e14"]').nextElementSibling.textContent.includes('28 kg · 10 reps'), 'row history follows its move');
-    for (const id of ['t1','h26','h35','e4','h28','v74cablelat','n1','n3','v79cablelat']) {
+    for (const id of ['t1','h26','h35','e4','h28','v74cablelat','v79wrist','n1','n3','v79cablelat']) {
       ok(!t.doc.querySelector('[data-item="'+id+'"]'), 'retired slot absent: '+id);
     }
-    for (const id of ['v83inclinebench','v83facepull','v83calf','v83smithsquat','v83pronery','v83necklat']) {
+    for (const id of ['v83inclinebench','v83facepull','v83calf','v83smithsquat','v83pronery','v83necklat','v89wristroller']) {
       eq(t.doc.querySelector('[data-wt="'+id+'"]').value, '', 'new weight starts empty: '+id);
       eq(t.doc.querySelector('[data-rp="'+id+'"]').value, '', 'new reps start empty: '+id);
     }
@@ -442,7 +442,7 @@ async function suiteAero() {
     const t = await boot({ now: '2026-08-31T09:00:00+07:00' });
     const txt = t.win.eval('planListText()');
     ok(txt.startsWith('# Fitness\n- Incline Bench Press — 3 × 6–10\n- Cable Crossover — 2 × 8–12\n- Face Pull — 3 × 12–20\n- Lat Pulldown — 3 × 8–12\n- Cable Y-Raise — 3 × 12–20\n- Standing Calf Raise — 3 × 10–15\n- Smith Squat — 3 × 6–10'), 'Fitness order and doses');
-    ok(txt.includes('\n\n# Home\n- Incline DB Press — 3 × 8–12\n- Prone Y-Raise — 2 × 12–20\n- DB Lateral Raise — 3 × 12–20\n- 1-Arm DB Row — 3 × 8–12\n- Reverse Curl → Hammer-Curl — 3 × 8–15\n- Wrist Extension — 3 × 12–20'), 'Home order and doses');
+    ok(txt.includes('\n\n# Home\n- Incline DB Press — 3 × 8–12\n- Prone Y-Raise — 2 × 12–20\n- DB Lateral Raise — 3 × 12–20\n- 1-Arm DB Row — 3 × 8–12\n- Reverse Curl → Hammer-Curl — 3 × 8–15\n- Wrist Roller — 3 × 2–3'), 'Home order and doses');
     ok(txt.endsWith('\n\n# Home 2\n- Suitcase Carry — 2 × 30–60\n- Neck Flexion — 2 × 12–20\n- Neck Lateral Flexion — 2 × 12–20'), 'Home 2 order and doses');
     t.win.eval("PLAN[2].items[1].ss='A'; PLAN[2].items[2].ss='A'");
     ok(t.win.eval('planListText()').includes('- Superset A: Neck Flexion — 2 × 12–20 + Neck Lateral Flexion — 2 × 12–20'), 'a superset still collapses to one line');
@@ -469,7 +469,7 @@ async function suiteAero() {
       'Seated Cable Leg Curl','Single-Arm Cable Row','DB RDL',
       'Reverse Pec Deck Machine','Roman Chair Hold','Chest-Supported Row',
       'Reverse Cable Crossover','Incline DB Curl','Flat Barbell Press','Overhead Cable Triceps Extension',
-      'Cable Crunch','Roman Chair Back Extension','Single-Leg Step-Down',
+      'Cable Crunch','Roman Chair Back Extension','Wrist Extension','Single-Leg Step-Down',
       'Neck Extension','Push-Up Plus','External Rotation'], 'both queues contain the updated exercises');
     ok(!io.querySelector('.addul input, .addul button'), 'nothing in the list is tickable');
     btn.click(); await tick(10);
