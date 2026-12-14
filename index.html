@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ============================================================================
-  Training Week — v86
+  Training Week — v87
   ============================================================================
 
   WORKING RULES (ask Claude to follow these on every edit)
@@ -22,6 +22,11 @@
      on the new one.
   6. Say what changed and why. A fix with no note becomes a mystery on the next
      pass — most of the comments in this file exist because of that.
+
+  v87 — 1-Arm DB Row is back, in Home after Incline DB Press, 3 × 8–12, with
+  its original ID h36 so the weights and history logged up to v82 come back
+  with it. It leaves What to add. The v82 cues referring to the dropped Kelso
+  shrug and to Wednesday are gone.
 
   v86 — the pinned target-band anchor travels with export/import, as
   dump.settings.band = {bw:'YYYY-MM-DD'}. Import follows the same rule as days
@@ -955,6 +960,10 @@ const PLAN=[
    {id:'e14',rest:'rest 2 min',name:'Incline DB Press',dose:'3 × 8–12',
     target:'• Upper chest + anterior delts; incline press ที่เป็น DB',
     note:'• Bench ~30°<br>• สะบักกดติดเบาะ; ศอก ~45° กับลำตัว<br>• ลงจนอกตึงโดยไม่ดึงไหล่หน้า แล้ว press ขึ้นให้ DB เข้าหากันเล็กน้อย<br>• Keep feet planted and avoid lifting the hips to finish a rep'},
+   {id:'h36',rest:'rest 2 min',name:'1-Arm DB Row',dose:'3 × 8–12',
+    target:'• Horizontal pull; unilateral work helps address left-right differences',
+    note:'• เข่าและมือข้างเดียวกันยันม้านั่ง; หลังขนานพื้นและ neutral<br>• ดึงศอกไปหลังชิดลำตัว จบด้วย scapular retraction<br>• ปล่อยลงจนแขนเหยียดและสะบักยืดสุด<br>• ลำตัวนิ่ง ไม่บิดสะโพกช่วยดึง',
+    mistake:'• บิดลำตัวขึ้นทุก rep = load หนักเกิน'},
    {id:'v83pronery',rest:'rest 90s',name:'Prone Y-Raise',dose:'2 × 12–20',
     target:'• Lower traps and scapular upward rotation; shoulder health',
     note:'• Lie face down (on an incline bench if you have one) with light DBs hanging<br>• Raise the arms up and out into a Y, thumbs up<br>• Pause 1 s at the top; lower slowly (~3 s)<br>• Keep the load very light and the neck relaxed',
@@ -2164,7 +2173,7 @@ const ADDLIST=[
      'Reverse Pec Deck Machine',
      'Roman Chair Hold','Chest-Supported Row','Reverse Cable Crossover','Incline DB Curl',
      'Flat Barbell Press','Overhead Cable Triceps Extension','Cable Crunch',
-     'Roman Chair Back Extension','Wrist Extension','Single-Leg Step-Down','1-Arm DB Row',
+     'Roman Chair Back Extension','Wrist Extension','Single-Leg Step-Down',
      'Neck Extension']},
   {h:'Add when its problem arise',
    why:'ยังไม่ต้องใส่ตอนนี้ — ใส่เมื่ออาการที่ท่านั้นแก้โผล่ขึ้นมาจริง',
