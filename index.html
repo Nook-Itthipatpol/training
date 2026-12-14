@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--
   ============================================================================
-  Training Week — v88
+  Training Week — v89
   ============================================================================
 
   WORKING RULES (ask Claude to follow these on every edit)
@@ -22,6 +22,12 @@
      on the new one.
   6. Say what changed and why. A fix with no note becomes a mystery on the next
      pass — most of the comments in this file exist because of that.
+
+  v89 — Wrist Extension at the end of Home becomes Wrist Roller, a different
+  movement, so it gets a fresh ID (v89wristroller) and its log starts clean;
+  rope-and-plate load is not comparable to a DB wrist extension. 3 × 2–3,
+  where one rep is a full roll up and back down; rest 60s. Wrist Extension
+  returns to What to add; v79wrist's stored logs are kept, not deleted.
 
   v88 — Home reordered and extended: 1-Arm DB Row (h36) moves to just before
   Reverse Curl → Hammer-Curl, and Wrist Extension returns at the end of Home
@@ -980,10 +986,10 @@ const PLAN=[
    {id:'h32',rest:'rest 90s',name:'Reverse Curl → Hammer-Curl',dose:'3 × 8–15',
     target:'• Brachioradialis and brachialis work with a grip change',
     note:'• Start each set with reverse curls using a light load<br>• When clean reverse-curl reps end, switch immediately to a neutral hammer grip<br>• Finish when form breaks; keep elbows near the torso'},
-   {id:'v79wrist',rest:'rest 60s',name:'Wrist Extension',dose:'3 × 12–20',
-    target:'• Wrist extensors and forearm balance; complements carry and pulling grip work',
-    note:'• Rest the forearm on a bench, palm down, wrist past the edge<br>• Lift the weight with the wrist only; pause briefly at the top<br>• Lower slowly into a comfortable stretch',
-    mistake:'• Lifting the forearm off the bench · Using a load that shortens the range · Bouncing at the bottom'}
+   {id:'v89wristroller',rest:'rest 60s',name:'Wrist Roller',dose:'3 × 2–3',
+    target:'• Wrist extensors and flexors under continuous tension; complements carry and pulling grip work',
+    note:'• Stand tall, arms straight out in front at shoulder height (or bent at 90° to spare the shoulders)<br>• Roll the weight up by turning the handle overhand, one wrist at a time; then lower it the same way, under control<br>• 1 rep = all the way up and back down<br>• Log the weight on the rope',
+    mistake:'• Letting the arms drop · Letting the weight fall instead of rolling it down · Swinging the torso to help'}
  ]},
 
 /* Home 2 is done on top of aerobic sessions. Only these three exercises are
@@ -2182,7 +2188,7 @@ const ADDLIST=[
      'Reverse Pec Deck Machine',
      'Roman Chair Hold','Chest-Supported Row','Reverse Cable Crossover','Incline DB Curl',
      'Flat Barbell Press','Overhead Cable Triceps Extension','Cable Crunch',
-     'Roman Chair Back Extension','Single-Leg Step-Down',
+     'Roman Chair Back Extension','Wrist Extension','Single-Leg Step-Down',
      'Neck Extension']},
   {h:'Add when its problem arise',
    why:'ยังไม่ต้องใส่ตอนนี้ — ใส่เมื่ออาการที่ท่านั้นแก้โผล่ขึ้นมาจริง',
